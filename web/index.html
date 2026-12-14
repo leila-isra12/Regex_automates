@@ -44,10 +44,10 @@ input[type=text]:focus{border-color:var(--primary);outline:none;background:#fff}
 .err{display:none;font:15px/1.35 var(--mono);color:#b91c1c;background:var(--ko);padding:8px 12px;white-space:pre;overflow-x:auto}
 .err.show{display:block}
 
-nav{display:flex;overflow-x:auto;margin:8px 8px 0;gap:2px;scrollbar-width:thin}
-nav a{flex:none;padding:8px 16px;background:#e2e8f0;color:var(--soft);font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
-nav a span{font-weight:400;margin-right:6px}
-nav a[aria-current]{background:var(--surface);color:var(--primary);border-top:2px solid var(--primary)}
+.etapes{display:flex!important;min-height:42px;visibility:visible!important;overflow-x:auto;margin:8px 8px 0;gap:2px;scrollbar-width:thin}
+.etapes a{flex:none;padding:8px 16px;background:#e2e8f0;color:var(--soft);font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
+.etapes a span{font-weight:400;margin-right:6px}
+.etapes a[aria-current]{background:var(--surface);color:var(--primary);border-top:2px solid var(--primary)}
 
 main{flex:1;display:flex;flex-direction:column;margin:0 8px;background:var(--surface);border:1px solid var(--line);min-height:460px}
 section.v{display:none;flex:1}
@@ -146,7 +146,7 @@ footer{padding:6px 10px 10px;color:var(--soft);font-size:14px}
   <div class="err" id="err" role="alert"></div>
 </div>
 
-<nav id="tabs"></nav>
+<div class="etapes" id="etapes" role="tablist" aria-label="Étapes"></div>
 <main id="views"></main>
 
 <div class="card bas">
@@ -188,7 +188,7 @@ const store = {
   set(k, v){ try { localStorage.setItem("regauto." + k, v) } catch {} }
 };
 
-$("#tabs").innerHTML = VUES.map(v => `<a href="#${v.h}" data-k="${v.k}"><span>${v.n}</span>${v.t}</a>`).join("");
+$("#etapes").innerHTML = VUES.map(v => `<a href="#${v.h}" data-k="${v.k}"><span>${v.n}</span>${v.t}</a>`).join("");
 $("#views").innerHTML = VUES.map(v => {
   if (v.k === "langage") return `<section class="v" id="v-langage" style="grid-template-columns:minmax(0,1fr)"><div class="lang">
     <h2>Langage reconnu par l'automate minimal — méthode des équations</h2>
@@ -216,7 +216,7 @@ const zoom = {};
 function route(){
   const h = location.hash.slice(1);
   const v = VUES.find(x => x.h === h) || VUES.find(x => x.h === store.get("tab", "")) || VUES[1];
-  document.querySelectorAll("nav a").forEach(a => a.toggleAttribute("aria-current", a.dataset.k === v.k));
+  document.querySelectorAll(".etapes a").forEach(a => a.toggleAttribute("aria-current", a.dataset.k === v.k));
   document.querySelectorAll("section.v").forEach(s => s.classList.toggle("on", s.id === "v-" + v.k));
   store.set("tab", v.h);
   if (GRAPHES.includes(v.k) && zoom[v.k] === undefined) fit(v.k);
