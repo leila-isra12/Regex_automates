@@ -60,12 +60,12 @@ def _textes(r):
     sym = sorted(r.afn.alphabet)
     t = {}
     stats = "\n".join(f"{k} :\n    {v}" for k, v in r.statistiques().items())
-    t["arbre"] = (f"Expression analysée (notation du cours) :\n    {r.ast.texte()}\n\n{stats}\n\n"
+    t["arbre"] = (f"Expression analysée :\n    {r.ast.texte()}\n\n{stats}\n\n"
                   "Priorités : * ⁺ ?  >  concaténation  >  + (union)\n\n"
                   "Survolez un nœud pour voir sa sous-expression.")
 
     L = ["Algorithme de Thompson → AEFND avec transitions vides (AFN-ε)", "",
-         "Règles (TD2) :",
+         "Règles :",
          "  1. symbole a   : i --a--> f",
          "  2. union R+S   : i --ε--> iR, i --ε--> iS, fR --ε--> f, fS --ε--> f",
          "  3. concat. RS  : fR --ε--> iS",
@@ -101,7 +101,7 @@ def _textes(r):
         L = ["Minimisation par la méthode de Moore", ""]
         L += explication_moore(r.afd_complet, r.journal_min, m)
     else:
-        L = ["Minimisation par l'algorithme de Hopcroft (complément au cours)", "",
+        L = ["Minimisation par l'algorithme de Hopcroft", "",
              "Coupures (séparateur, symbole) :"]
         L += [f"  {j}" for j in r.journal_min] or ["  (aucune)"]
         L += ["", "Classes :"] + [f"  {q} = {m.noms[q]}" + (" (puits)" if q == m.puits else "")

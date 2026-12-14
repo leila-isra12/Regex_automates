@@ -73,6 +73,8 @@ section.v.on{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 .gv svg .node.on ellipse{fill:var(--run)}
 .gv.okk svg .node.on ellipse{fill:var(--okfill);stroke:#16a34a}
 .gv.kok svg .node.on ellipse{fill:var(--kofill);stroke:#dc2626}
+/* état final (doublecircle) : seul le premier cercle est rempli, sinon il cache l'autre */
+.gv svg .node ellipse ~ ellipse{fill:none!important}
 .det{display:flex;flex-direction:column;min-height:0}
 .det h2{margin:0;padding:8px 12px;font-size:14px;color:var(--soft);letter-spacing:.02em}
 .det pre{margin:0;flex:1;overflow:auto;padding:4px 12px 12px;background:var(--field);font:14px/1.45 var(--mono);white-space:pre;max-height:calc(clamp(360px,62vh,760px) + 48px)}
@@ -135,10 +137,8 @@ footer{padding:6px 10px 10px;color:var(--soft);font-size:14px}
     <button class="acc" id="go" disabled>▶&nbsp; Construire</button>
   </div>
   <div class="opts">
-    <span>Notation du cours : &nbsp;+ union &nbsp; * fermeture &nbsp; ⁺ au moins une fois &nbsp; ε mot vide</span>
-    <span class="sep"></span>
     <span>Minimisation :</span>
-    <label><input type="radio" name="m" value="moore" checked> Moore (cours)</label>
+    <label><input type="radio" name="m" value="moore" checked> Moore</label>
     <label><input type="radio" name="m" value="hopcroft"> Hopcroft</label>
     <span class="sep"></span>
     <label><input type="checkbox" id="puits"> Afficher l'état puits</label>
@@ -191,7 +191,7 @@ const store = {
 $("#tabs").innerHTML = VUES.map(v => `<a href="#${v.h}" data-k="${v.k}"><span>${v.n}</span>${v.t}</a>`).join("");
 $("#views").innerHTML = VUES.map(v => {
   if (v.k === "langage") return `<section class="v" id="v-langage" style="grid-template-columns:minmax(0,1fr)"><div class="lang">
-    <h2>Langage reconnu par l'automate minimal — méthode des équations (cours)</h2>
+    <h2>Langage reconnu par l'automate minimal — méthode des équations</h2>
     <div id="lang-l">…</div><div id="lang-ok" style="margin-top:6px"></div></div>
     <div class="det"><h2>DÉTAILS</h2><pre id="t-langage"></pre></div></section>`;
   if (v.k === "equiv") return `<section class="v" id="v-equiv" style="grid-template-columns:minmax(0,1fr)"><div class="eq">
