@@ -1,0 +1,29 @@
+test_affichage_reanalysable (test_regauto.TestAnalyseSyntaxique.test_affichage_reanalysable) ... ok
+test_concatenation_explicite (test_regauto.TestAnalyseSyntaxique.test_concatenation_explicite) ... ok
+test_echappement (test_regauto.TestAnalyseSyntaxique.test_echappement) ... ok
+test_epsilon_vide (test_regauto.TestAnalyseSyntaxique.test_epsilon_vide) ... ok
+test_erreurs (test_regauto.TestAnalyseSyntaxique.test_erreurs) ... ok
+test_espaces_ignores (test_regauto.TestAnalyseSyntaxique.test_espaces_ignores) ... ok
+test_notation_du_cours (test_regauto.TestAnalyseSyntaxique.test_notation_du_cours) ... ok
+test_parentheses_et_postfixes (test_regauto.TestAnalyseSyntaxique.test_parentheses_et_postfixes) ... ok
+test_priorites (test_regauto.TestAnalyseSyntaxique.test_priorites) ... ok
+test_equivalence_expressions (test_regauto.TestDeterminisationMinimisation.test_equivalence_expressions) ... ok
+test_explosion_exponentielle (test_regauto.TestDeterminisationMinimisation.test_explosion_exponentielle) ... ok
+test_minimal_est_minimal (test_regauto.TestDeterminisationMinimisation.test_minimal_est_minimal) ... ok
+test_moore_et_hopcroft_meme_partition (test_regauto.TestDeterminisationMinimisation.test_moore_et_hopcroft_meme_partition) ... ok
+test_mots_acceptes (test_regauto.TestDeterminisationMinimisation.test_mots_acceptes) ... ok
+test_multiples_de_trois (test_regauto.TestDeterminisationMinimisation.test_multiples_de_trois) ... ok
+test_nombre_etats_minimaux (test_regauto.TestDeterminisationMinimisation.test_nombre_etats_minimaux) ... ok
+test_aleatoire_contre_oracles (test_regauto.TestDifferentiel.test_aleatoire_contre_oracles) ... ok
+test_aucune_epsilon_transition (test_regauto.TestEliminationEpsilon.test_aucune_epsilon_transition) ... ok
+test_equations_redonnent_le_langage (test_regauto.TestLangageReconnu.test_equations_redonnent_le_langage) ... ok
+test_automate_du_cours (test_regauto.TestMooreDuCours.test_automate_du_cours) ... ok
+test_cas_de_base (test_regauto.TestThompson.test_cas_de_base) ... ok
+test_etoile_accepte_vide (test_regauto.TestThompson.test_etoile_accepte_vide) ... ok
+test_exemple_du_td2 (test_regauto.TestThompson.test_exemple_du_td2) ... ok
+test_proprietes_structurelles (test_regauto.TestThompson.test_proprietes_structurelles) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 9.180s
+
+OK

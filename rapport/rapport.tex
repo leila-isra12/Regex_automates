@@ -1,0 +1,501 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\eps}{\varepsilon}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\parskip}{3pt}
+\setlist[itemize]{label=\textbullet}
+
+\begin{document}
+
+%---------------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\large Université Paris 8, UFR MITSIC, Département ITN\\Master 1 IIA\par}
+\vspace{2.5cm}
+{\LARGE\bfseries Génération d'automates finis\\[2mm] à partir d'expressions régulières\par}
+\vspace{8mm}
+{\large Projet n\textsuperscript{o}\,2 : Langages formels, Décidabilité, Calculabilité\par}
+\vspace{3cm}
+{\Large \textsc{Mohammedi} Leila Isra\par}
+\vfill
+{\large Année universitaire 2026/2027\par}
+\end{titlepage}
+
+\tableofcontents
+\vspace{6mm}
+
+%---------------------------------------------------------------------
+\section{Introduction}
+
+Les expressions régulières permettent de décrire les langages réguliers. D'après le théorème de
+Kleene, ces langages sont exactement ceux reconnus par les automates finis. L'objectif de ce
+projet est de réaliser une application qui reçoit une expression régulière et produit un automate
+fini équivalent.
+
+L'application suit les étapes vues en cours (TD2) :
+\begin{gather*}
+\text{expression} \rightarrow \text{arbre syntaxique}
+\xrightarrow{\text{Thompson}} \text{AEFND-}\eps
+\xrightarrow{\text{élim. des }\eps} \text{AEFND}\\
+\xrightarrow{\text{sous-ensembles}} \text{AEFD}
+\xrightarrow{\text{Moore}} \text{AEFD minimal}
+\end{gather*}
+Elle permet ensuite de tester si un mot est reconnu. Le programme est écrit en Python, avec une
+interface graphique (Tkinter) et une version en ligne de commande.
+
+Tout au long du rapport, on utilise l'exemple du TD2 : $(a+b)^*ab$, c'est-à-dire les mots sur
+$\{a,b\}$ qui se terminent par $ab$.
+
+\needspace{7cm}
+\subsection*{Organisation du code}
+Le code est dans le paquetage \code{regauto}. Chaque étape est dans son propre fichier :
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Fichier & Rôle \\
+\midrule
+\code{expressions.py} & arbre syntaxique et analyseur de l'expression \\
+\code{automates.py} & classes \code{AFN} et \code{AFD}, $\eps$-clôture, test d'un mot \\
+\code{thompson.py} & algorithme de Thompson \\
+\code{epsilon.py} & élimination des $\eps$-transitions \\
+\code{determinisation.py} & méthode des sous-ensembles \\
+\code{minimisation.py} & méthodes de Moore et de Hopcroft \\
+\code{pipeline.py} & enchaîne toutes les étapes (fonction \code{construire}) \\
+\code{gui.py}, \code{\_\_main\_\_.py} & interface graphique et ligne de commande \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Dans les captures de code ci-dessous, les numéros de ligne sont ceux des vrais fichiers.
+
+%---------------------------------------------------------------------
+\section{Expressions régulières et opérations}
+
+\subsection{Définition}
+Soit $\Sigma$ un alphabet. Les expressions régulières sont définies ainsi :
+\begin{itemize}[nosep]
+  \item $\emptyset$ (langage vide), $\eps$ (mot vide) et chaque symbole $a \in \Sigma$ sont des
+        expressions régulières ;
+  \item si $r$ et $s$ sont des expressions régulières, alors $r+s$, $rs$ et $r^*$ le sont aussi.
+\end{itemize}
+
+\subsection{Les trois opérations}
+Pour deux langages $L_1$ et $L_2$ :
+\begin{itemize}
+  \item \textbf{Union} : $L_1 + L_2 = L_1 \cup L_2$ (les mots de $L_1$ ou de $L_2$).
+  \item \textbf{Concaténation} : $L_1L_2 = \{uv \mid u \in L_1,\ v \in L_2\}$.
+  \item \textbf{Étoile de Kleene} : $L^* = \{\eps\} \cup L \cup LL \cup LLL \cup \dots$
+        (zéro, une ou plusieurs répétitions).
+\end{itemize}
+
+\subsection{Notation acceptée par l'application}
+On utilise la notation du cours. Les priorités sont : étoile, puis concaténation, puis union.
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Écriture & Sens \\
+\midrule
+\code{a}, \code{b}, \code{0}, \dots & symbole \\
+\code{r+s} & union \\
+\code{rs} ou \code{r.s} & concaténation \\
+\code{r*} & étoile de Kleene \\
+$\eps$, $\emptyset$ & mot vide, langage vide \\
+\code{( )} & parenthèses \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Code : lecture de l'expression (\code{expressions.py})}
+L'expression est lue par un analyseur à \emph{descente récursive} (\code{expressions.py}) qui
+construit un arbre syntaxique. Chaque opération est une classe : \code{Symbole},
+\code{Union}, \code{Concat}, \code{Etoile}. Il y a une fonction par niveau de priorité :
+\code{union()} appelle \code{concat()}, qui appelle \code{postfix()}, qui appelle \code{atome()}.
+Comme l'étoile est traitée au niveau le plus bas, elle est la plus prioritaire.
+
+\begin{center}
+\includegraphics[width=0.6\linewidth]{figures/code_analyseur.png}
+\end{center}
+
+\begin{itemize}[nosep]
+  \item \code{postfix} (lignes 300 à 305) lit un atome puis, tant qu'il voit \code{*}, l'entoure
+        d'un nœud \code{Etoile} : \code{a**} donne \code{Etoile(Etoile(a))}.
+  \item \code{atome} (lignes 307 à 324) reconnaît un symbole, $\eps$, $\emptyset$, ou une expression
+        entre parenthèses : il rappelle alors \code{union()} (l.~320), ce qui permet
+        d'imbriquer les parenthèses.
+  \item Si la parenthèse fermante manque, une \code{ErreurSyntaxe} est levée avec la position
+        de l'erreur (l.~322). L'interface affiche alors un curseur sous cette position.
+\end{itemize}
+
+%---------------------------------------------------------------------
+\section{Algorithme de Thompson}
+
+L'algorithme de Thompson construit un AEFND-$\eps$, c'est-à-dire un automate non
+déterministe avec $\eps$-transitions. On parcourt l'arbre de l'expression et on associe à chaque sous-expression un
+petit automate qui a un seul état initial $i$ et un seul état final $f$.
+Les règles du cours sont :
+
+\begin{enumerate}
+  \item \textbf{Symbole $a$} : deux états et une transition $i \xrightarrow{a} f$.
+  \item \textbf{Union $R+S$} : un nouvel état $i$ avec $i \xrightarrow{\eps} i_R$ et
+        $i \xrightarrow{\eps} i_S$, et un nouvel état $f$ avec $f_R \xrightarrow{\eps} f$ et
+        $f_S \xrightarrow{\eps} f$.
+  \item \textbf{Concaténation $RS$} : on relie les deux automates par $f_R \xrightarrow{\eps} i_S$.
+  \item \textbf{Étoile $R^*$} : nouveaux états $i$ et $f$, avec $i \xrightarrow{\eps} i_R$,
+        $f_R \xrightarrow{\eps} f$, $f_R \xrightarrow{\eps} i_R$ (pour répéter) et
+        $i \xrightarrow{\eps} f$ (pour accepter $\eps$).
+\end{enumerate}
+
+Pour $(a+b)^*ab$, l'application applique les règles dans cet ordre :
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Sous-expression & États $(i, f)$ & Règle \\
+\midrule
+$a$ & $(q_0, q_1)$ & 1 \\
+$b$ & $(q_2, q_3)$ & 1 \\
+$a+b$ & $(q_4, q_5)$ & 2 \\
+$(a+b)^*$ & $(q_6, q_7)$ & 4 \\
+$a$ & $(q_8, q_9)$ & 1 \\
+$(a+b)^*a$ & $(q_6, q_9)$ & 3 \\
+$b$ & $(q_{10}, q_{11})$ & 1 \\
+$(a+b)^*ab$ & $(q_6, q_{11})$ & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+On obtient un automate de 12 états et 14 transitions, dont 10 $\eps$-transitions
+(figure~\ref{fig:thompson}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/gui_thompson.png}
+\caption{Automate de Thompson de $(a+b)^*ab$ dans l'application.}
+\label{fig:thompson}
+\end{figure}
+
+\subsection*{Code : la fonction \code{construire} (\code{thompson.py})}
+Cette fonction est récursive : elle construit d'abord les automates des sous-expressions, puis
+les relie selon la règle du nœud. Elle renvoie le couple $(i, f)$ de l'automate construit.
+Les transitions sont stockées dans un dictionnaire \code{delta[(p, a)]} = ensemble des états
+atteints ; \code{EPS} représente $\eps$. \code{nouvel\_etat()} crée un état
+($q_0, q_1, \dots$) et \code{ajouter(p, a, q)} ajoute la transition $p \xrightarrow{a} q$.
+
+\begin{center}
+\includegraphics[width=0.6\linewidth]{figures/code_thompson.png}
+\end{center}
+
+\begin{itemize}[nosep]
+  \item \textbf{Concaténation} (lignes 46 à 51) : on relie la fin de $R$ au début de $S$ par une
+        $\eps$-transition (règle 3). Aucun nouvel état n'est créé.
+  \item \textbf{Union} (lignes 53 à 62) : deux nouveaux états $s$ et $f$ et quatre $\eps$-transitions
+        (règle 2).
+  \item \textbf{Étoile} (lignes 64 à 74) : deux nouveaux états ; la ligne 70 permet de sauter $R$
+        (accepter $\eps$) et la ligne 72 permet de répéter $R$ (règle 4). Le même code
+        traite aussi les extensions $R^+$ (sans la ligne 70) et $R?$ (sans la ligne 72).
+  \item \textbf{Cas de base} (lignes 76 à 85) : un symbole donne une transition $s \xrightarrow{a} f$
+        (règle 1).
+\end{itemize}
+Chaque nœud de l'arbre crée au plus deux états : l'automate a donc au plus $2|r|$ états.
+
+%---------------------------------------------------------------------
+\section{Transformation en automate déterministe (AEFD)}
+
+\subsection{Élimination des $\eps$-transitions}
+On calcule pour chaque état $q$ son \emph{$\eps$-clôture} $E(q)$ : l'ensemble des états
+accessibles depuis $q$ en n'utilisant que des $\eps$-transitions. On remplace alors les
+$\eps$-transitions par des transitions sur des lettres, et on supprime les états qui ne sont
+atteints que par $\eps$. Pour l'exemple, il reste 5 états : $q_1, q_3, q_6, q_9, q_{11}$.
+
+La $\eps$-clôture est calculée dans \code{automates.py} :
+
+\begin{center}
+\includegraphics[width=0.76\linewidth]{figures/code_cloture.png}
+\end{center}
+
+\begin{itemize}[nosep]
+  \item \code{eps\_cloture} (lignes 35 à 45) fait un parcours en profondeur avec une pile : on part
+        des états donnés et on ajoute tous les états atteints par une $\eps$-transition
+        (\code{succ(q, EPS)}), jusqu'à ce qu'il n'y en ait plus de nouveaux.
+  \item \code{transiter} (lignes 47 à 52) calcule l'ensemble des états atteints depuis un ensemble
+        $T$ avec la lettre $a$.
+\end{itemize}
+
+\subsection{Méthode des sous-ensembles}
+Chaque état de l'AEFD est un \emph{ensemble} d'états de l'AEFND. On part de l'état initial, puis
+pour chaque ensemble $S$ et chaque lettre $x$, on calcule l'ensemble des états atteints par $x$.
+Un nouvel ensemble devient un nouvel état. Un état est final s'il contient un état final de
+l'AEFND ($q_{11}$).
+
+\begin{center}
+\begin{tabular}{llcc}
+\toprule
+État & Ensemble & $a$ & $b$ \\
+\midrule
+$\rightarrow S_0$ & $\{q_6\}$ & $S_1$ & $S_2$ \\
+$S_1$ & $\{q_1, q_9\}$ & $S_1$ & $S_3$ \\
+$S_2$ & $\{q_3\}$ & $S_1$ & $S_2$ \\
+$*\,S_3$ & $\{q_3, q_{11}\}$ & $S_1$ & $S_2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+L'AEFD obtenu a 4 états. Si une transition mène à l'ensemble vide, l'application ajoute un
+\emph{état puits} (ce n'est pas le cas ici).
+
+\subsection*{Code : la fonction \code{determiniser} (\code{determinisation.py})}
+
+\begin{center}
+\includegraphics[width=0.66\linewidth]{figures/code_determinisation.png}
+\end{center}
+
+\begin{itemize}[nosep]
+  \item L'état initial de l'AEFD est la $\eps$-clôture de l'état initial (l.~30).
+  \item Le dictionnaire \code{numero} (l.~31) associe à chaque ensemble déjà rencontré son
+        numéro ($S_0, S_1, \dots$). Un ensemble est un \code{frozenset} pour pouvoir servir de clé.
+  \item Une file (l.~32) contient les ensembles à traiter. Pour chaque ensemble \code{T} et
+        chaque lettre \code{a}, on calcule \code{U} $=$ $\eps$-clôture(Transiter(\code{T}, \code{a}))
+        (l.~40).
+  \item Si \code{U} est vide, on ne crée pas de transition : elle mène au puits (lignes 41 à 43).
+        Si \code{U} est nouveau, il reçoit un numéro et entre dans la file (lignes 44 à 46).
+  \item À la fin, les états finaux sont les ensembles qui contiennent un état final de l'AEFND
+        (l.~51).
+\end{itemize}
+Seuls les ensembles accessibles sont construits, et non les $2^n$ parties possibles.
+
+%---------------------------------------------------------------------
+\section{Minimisation (méthode de Moore)}
+
+Deux états sont équivalents s'ils acceptent exactement les mêmes mots. La méthode de Moore
+construit des partitions successives :
+\begin{itemize}[nosep]
+  \item $P_0$ sépare les états finaux des non finaux ;
+  \item à chaque étape, on sépare deux états d'une même classe s'ils vont vers des classes
+        différentes avec une même lettre ;
+  \item on s'arrête quand la partition ne change plus.
+\end{itemize}
+
+Pour l'exemple :
+\begin{itemize}[nosep]
+  \item $P_0 = \{\{S_0,S_1,S_2\},\ \{S_3\}\}$
+  \item $S_1$ va vers $\{S_3\}$ avec $b$, alors que $S_0$ et $S_2$ restent dans la première classe :\\
+        $P_1 = \{\{S_0,S_2\},\ \{S_1\},\ \{S_3\}\}$
+  \item $P_2 = P_1$ : la partition est stable.
+\end{itemize}
+
+L'automate minimal a donc \textbf{3 états} (figure~\ref{fig:minimal}). L'application propose aussi
+l'algorithme de Hopcroft, qui donne le même automate minimal.
+
+\subsection*{Code : la fonction \code{partition\_moore} (\code{minimisation.py})}
+Avant cette fonction, l'AEFD est complété par l'état puits si nécessaire, pour que chaque
+transition existe.
+
+\begin{center}
+\includegraphics[width=0.74\linewidth]{figures/code_moore.png}
+\end{center}
+
+\begin{itemize}[nosep]
+  \item Chaque état reçoit un numéro de classe. Au départ (l.~103) : 1 pour les finaux,
+        0 pour les autres. C'est $P_0$.
+  \item La \emph{signature} d'un état (l.~107) est sa classe actuelle suivie des classes de ses
+        successeurs pour chaque lettre. Ce sont les lignes des tableaux de la méthode de Moore.
+  \item Les états qui ont la même signature restent ensemble et reçoivent un nouveau numéro
+        (lignes 109 à 112) : on obtient $P_{k+1}$.
+  \item Si le nombre de classes n'a pas changé, la partition est stable et on s'arrête
+        (lignes 113 à 114).
+\end{itemize}
+Ensuite, chaque classe devient un état de l'automate minimal (fonction \code{quotient}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.64\linewidth]{figures/gui_minimal.png}
+\caption{Automate minimal de $(a+b)^*ab$ et test du mot \code{bab} (accepté).}
+\label{fig:minimal}
+\end{figure}
+
+%---------------------------------------------------------------------
+\section{Test des mots reconnus}
+
+Pour tester un mot, on part de l'état initial et on suit les transitions lettre par lettre. Le mot
+est accepté si on termine dans un état final. Dans l'interface, le bouton \og pas à pas \fg{}
+montre les états actifs après chaque lettre, dans tous les automates à la fois.
+
+Pour l'AEFD (\code{automates.py}) :
+
+\begin{center}
+\includegraphics[width=0.52\linewidth]{figures/code_test.png}
+\end{center}
+
+\code{trace} part de l'état initial et applique \code{succ} pour chaque lettre du mot. Si une
+transition n'existe pas, \code{succ} renvoie \code{None} : le mot est bloqué (puits).
+\code{accepte} vérifie que le dernier état est final. Pour l'AEFND-$\eps$, on fait la même
+chose avec des \emph{ensembles} d'états : à chaque lettre, on applique \code{transiter}
+puis \code{eps\_cloture}.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Mot & Résultat & Explication \\
+\midrule
+\code{ab} & accepté & se termine par $ab$ \\
+\code{aab} & accepté & se termine par $ab$ \\
+\code{bab} & accepté & se termine par $ab$ \\
+\code{aba} & rejeté & se termine par $a$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les quatre automates (AEFND-$\eps$, AEFND, AEFD, AEFD minimal) donnent toujours la même réponse.
+
+L'application peut aussi comparer deux expressions : par exemple $(a+b)^*$ et $(a^*b^*)^*$ sont
+équivalentes, alors que $(a+b)^*$ et $a^*b^*$ ne le sont pas (contre-exemple : \code{ba}).
+
+%---------------------------------------------------------------------
+\section{Résultats}
+
+\subsection{Quelques exemples}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Expression & AEFND-$\eps$ & AEFD & AEFD minimal \\
+\midrule
+$(a+b)^*ab$ & 12 & 4 & 3 \\
+$(a+b)^*abb$ & 14 & 5 & 4 \\
+$(0+1(01^*0)^*1)^*$ (multiples de 3) & 20 & 7 & 3 \\
+$(a+b)^*a(a+b)(a+b)$ & 22 & 9 & 8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Tests}
+Le projet contient 24 tests automatiques (\code{python -m pytest tests}), qui passent tous. Ils
+vérifient l'analyseur, les propriétés de l'automate de Thompson, la déterminisation et la
+minimisation sur des exemples connus, et comparent les résultats avec le module \code{re} de
+Python sur des expressions et des mots tirés au hasard.
+
+\subsection{Graphes des mesures}
+
+\textbf{Taille des automates} (figure~\ref{fig:graphes1}, à gauche). L'expression
+$(a+b)^*a(a+b)^{n-1}$ décrit les mots dont la $n$-ième lettre en partant de la fin est un $a$.
+L'automate de Thompson grandit lentement ($6n+4$ états), mais l'AEFD et l'AEFD minimal ont
+$2^n$ états (16\,384 états pour $n = 14$). La déterminisation peut donc rendre l'automate
+exponentiellement plus grand, et la minimisation ne peut pas l'éviter ici.
+
+\textbf{Automate contre retour arrière} (figure~\ref{fig:graphes1}, à droite). Le module
+\code{re} de Python essaie les possibilités une par une (retour arrière) : son temps double
+presque à chaque étape et atteint 3,1~s pour $n = 26$. L'AEFD minimal lit chaque lettre une
+seule fois et répond en environ 2~µs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.44\linewidth]{figures/graphe_explosion.pdf}\hspace{0.04\linewidth}
+\includegraphics[width=0.44\linewidth]{figures/graphe_retour_arriere.pdf}
+\caption{À gauche : taille des automates pour $(a+b)^*a(a+b)^{n-1}$. À droite : temps pour
+tester le mot $a^n$ avec l'expression $(a?)^na^n$.}
+\label{fig:graphes1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/graphe_moore_hopcroft.pdf}
+\caption{Temps de minimisation : méthode de Moore et algorithme de Hopcroft.}
+\label{fig:graphes2}
+\end{figure}
+
+\textbf{Moore contre Hopcroft} (figure~\ref{fig:graphes2}). Les deux méthodes donnent le même
+automate minimal, mais Hopcroft est plus rapide. L'écart est grand pour $(a^n)^*$ : pour 513
+états, Moore met 215~ms et Hopcroft 4,4~ms, car Moore a besoin d'environ $n$ tours de
+raffinement.
+
+%---------------------------------------------------------------------
+\section{Utilisation de l'application}
+
+Prérequis : Python 3.8 ou plus récent (Tkinter est inclus sous Windows).
+
+\begin{itemize}
+  \item Interface graphique : \code{python main.py}
+  \item Ligne de commande : \code{python -m regauto "(a+b)*ab" -m ab aba -{}-tables}
+\end{itemize}
+
+Dans l'interface, on saisit l'expression puis on clique sur \og Construire \fg{}. Les onglets
+montrent chaque étape : arbre, Thompson, élimination des $\eps$, déterminisation, minimisation,
+langage reconnu et équivalence. En bas, on peut tester un mot.
+
+%---------------------------------------------------------------------
+\section{Conclusion}
+
+L'application réalise toute la chaîne demandée : lecture de l'expression régulière, construction
+de Thompson, transformation en AEFD, minimisation et test des mots. Chaque étape est affichée
+avec les mêmes notations que le cours, ce qui permet de suivre les calculs. Une amélioration
+possible serait d'ajouter d'autres opérateurs (intersection, complément).
+
+%---------------------------------------------------------------------
+\section*{Utilisation de l'intelligence artificielle}
+\addcontentsline{toc}{section}{Utilisation de l'intelligence artificielle}
+
+\textbf{Outil utilisé.} Claude (Anthropic), assistant d'intelligence artificielle, utilisé via
+l'outil Claude Code.
+
+\textbf{Parties concernées et nature de l'aide.}
+\begin{itemize}
+  \item \textbf{Conception de la plateforme} : aide à la conception de l'application (organisation
+        du code en modules dans le paquetage \code{regauto}, interface graphique Tkinter avec un
+        onglet par étape, ligne de commande, affichage des automates).
+  \item \textbf{Correction de bugs} : aide à la recherche et à la correction d'erreurs rencontrées
+        pendant le développement et les tests.
+\end{itemize}
+
+\textbf{Principales requêtes.} Les demandes adressées à l'outil portaient sur :
+\begin{itemize}
+  \item la structure générale de l'application et de l'interface (organisation des fichiers,
+        onglets, affichage des automates et du test pas à pas) ;
+  \item l'analyse de messages d'erreur ou de comportements incorrects du programme, avec une
+        demande d'explication et de correction.
+\end{itemize}
+
+%---------------------------------------------------------------------
+\renewcommand{\refname}{Références}
+{\small
+\begin{thebibliography}{99}
+\addcontentsline{toc}{section}{Références}
+\bibitem{cours} Cours \og Langages formels, Décidabilité, Calculabilité \fg{}, Master 1 IIA,
+  Université Paris 8 : \emph{Éléments de cours}, \emph{Minimisation des AEF}, TD1, TD2 et leurs
+  éléments de corrigé.
+\bibitem{thompson68} K.~Thompson. Regular expression search algorithm. \emph{Communications of
+  the ACM}, 11(6):419-422, 1968.
+\bibitem{rabinscott59} M.~O. Rabin, D.~Scott. Finite automata and their decision problems.
+  \emph{IBM Journal of Research and Development}, 3(2):114-125, 1959.
+\bibitem{moore56} E.~F. Moore. Gedanken-experiments on sequential machines. In \emph{Automata
+  Studies}, Princeton University Press, 1956, p.~129-153.
+\bibitem{hopcroft71} J.~E. Hopcroft. An $n\log n$ algorithm for minimizing states in a finite
+  automaton. In \emph{Theory of Machines and Computations}, Academic Press, 1971, p.~189-196.
+\bibitem{kleene56} S.~C. Kleene. Representation of events in nerve nets and finite automata. In
+  \emph{Automata Studies}, Princeton University Press, 1956, p.~3-41.
+\bibitem{hmu} J.~E. Hopcroft, R.~Motwani, J.~D. Ullman. \emph{Introduction to Automata Theory,
+  Languages, and Computation}, 3\textsuperscript{e} édition. Addison-Wesley, 2006.
+\bibitem{dragon} A.~V. Aho, M.~S. Lam, R.~Sethi, J.~D. Ullman. \emph{Compilers: Principles,
+  Techniques, and Tools}, 2\textsuperscript{e} édition. Addison-Wesley, 2006. Chapitre~3.
+\bibitem{python} Documentation Python : modules \code{re} et \code{tkinter}.
+  \url{https://docs.python.org/3/library/} (consulté en décembre 2026)
+\end{thebibliography}
+}
+
+\end{document}
